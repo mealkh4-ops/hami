@@ -41,6 +41,12 @@ export default {
 
     if (!authorized(request, env)) return json({ ok: false, error: "unauthorized" }, 401);
     try {
+      if (request.method === "POST" && url.pathname === "/setup/polling") {
+        // getUpdates cannot be used while a webhook is active.
+        const result = await bale(env, "deleteWebhook", { drop_pending_updates: false });
+        return json({ ok: true, polling: true, result });
+      }
+
       if (request.method === "GET" && url.pathname === "/poll") {
         const raw = url.searchParams.get("offset");
         const offset = raw === null ? undefined : Number(raw);
@@ -58,7 +64,9 @@ export default {
         const body = await request.json();
         if (!body || !body.chat_id || typeof body.text !== "string" || !body.text.trim())
           return json({ ok: false, error: "chat_id and text are required" }, 400);
-        const result = await bale(env, "sendMessage", { chat_id: body.chat_id, text: body.text.slice(0, 4000) });
+        const params = { chat_id: body.chat_id, text: body.text.slice(0, 4000) };
+        if (body.reply_markup && typeof body.reply_markup === 'object') params.reply_markup = body.reply_markup;
+        const result = await bale(env, "sendMessage", params);
         return json({ ok: true, result });
       }
       return json({ ok: false, error: "not found" }, 404);
