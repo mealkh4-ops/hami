@@ -1,0 +1,11 @@
+name = "hami"
+main = "index.js"
+compatibility_date = "2026-12-18"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alux-smart-db"
+database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+
+[vars]
+BALE_ADMIN_IDS = "YOUR_BALE_ADMIN_ID"

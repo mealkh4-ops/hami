@@ -1,0 +1,23 @@
+-- ALUX SMART: D1 schema
+CREATE TABLE IF NOT EXISTS device_state (
+  device_id TEXT PRIMARY KEY,
+  relay1 INTEGER NOT NULL DEFAULT 0,
+  relay2 INTEGER NOT NULL DEFAULT 0,
+  relay3 INTEGER NOT NULL DEFAULT 0,
+  relay4 INTEGER NOT NULL DEFAULT 0,
+  temperature REAL,
+  sensor_ok INTEGER NOT NULL DEFAULT 0,
+  online INTEGER NOT NULL DEFAULT 0,
+  last_seen INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS device_commands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL DEFAULT 'alux-1',
+  relay INTEGER NOT NULL CHECK(relay BETWEEN 1 AND 4),
+  value INTEGER NOT NULL CHECK(value IN (0,1)),
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  executed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_commands_pending ON device_commands(device_id,status,id);
