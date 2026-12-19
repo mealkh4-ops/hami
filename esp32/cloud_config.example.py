@@ -1,5 +1,9 @@
-# Copy this file to cloud_config.py and fill in the values.
-# Do NOT upload cloud_config.py or commit your DEVICE_KEY to GitHub.
-WORKER_URL = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev"
-DEVICE_KEY = "PUT_THE_SAME_RANDOM_DEVICE_KEY_HERE"
-POLL_INTERVAL_MS = 5000
+# Local-only settings for the ESP32. Keep real credentials out of GitHub.
+WORKER_URL = "https://hami.mealkh4.workers.dev"
+DEVICE_KEY = "PUT_DEVICE_KEY_SECRET_HERE"
+DEVICE_ID = "alux-1"
+POLL_INTERVAL_MS = 2500
+DEVICE_SYNC_INTERVAL_MS = 3000
+INTERNET_SSID = "YOUR_INTERNET_WIFI_NAME"
+INTERNET_PASSWORD = "YOUR_INTERNET_WIFI_PASSWORD"
+BALE_ADMIN_IDS = "YOUR_BALE_USER_ID"

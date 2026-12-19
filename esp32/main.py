@@ -716,6 +716,46 @@ def handle(c):
    c.close()
   except:
    pass
+# ---------------- CLOUD WEB ACTION EXECUTOR ----------------
+def execute_cloud_action(path):
+ # Cloudflare forwards only validated paths; this function reuses the same
+ # in-memory logic as the local web interface.
+ try:
+  v = path.split('/')
+  if path == '/status': return status_json()
+  if path == '/timer/cancel': timers.clear()
+  elif path == '/temp/cancel': rules.clear()
+  elif v[1] == 'relay' and len(v) == 4:
+   i = int(v[2]) - 1
+   if not 0 <= i < 4: raise ValueError('channel')
+   release(i); set_output(i, v[3] == 'on', 'S')
+  elif v[1] == 'timer' and v[2] == 'del': remove(timers, int(v[3]))
+  elif v[1] == 'timer':
+   if not start_timer(v[2], int(v[3]), int(v[4])): raise ValueError('conflict')
+  elif v[1] == 'temp' and v[2] == 'del': remove(rules, int(v[3]))
+  elif v[1] == 'temp' and v[2] == 'set':
+   if not set_rule(int(v[3]), int(v[4]), int(v[5]), int(v[6])): raise ValueError('conflict')
+   update_rule()
+  elif v[1] == 'week' and v[2] == 'del': del_week(int(v[3]))
+  elif v[1] == 'week' and v[2] == 'time':
+   if not add_time(int(v[3]), int(v[4]), int(v[5]), int(v[6]), int(v[7])): raise ValueError('conflict')
+  elif v[1] == 'week' and v[2] == 'temp':
+   if not add_temp(int(v[3]), int(v[4]), int(v[5]), int(v[6]), int(v[7])): raise ValueError('conflict')
+  elif v[1] == 'clock': set_clock(int(v[2]), int(v[3]), int(v[4]), int(v[5]))
+  elif v[1] == 'unlock':
+   if check(v[2], MASTER_PASSWORD, '{\"ok\":true}') != '{\"ok\":true}': raise ValueError('password')
+  elif v[1] == 'set':
+   error = check(v[2], MASTER_PASSWORD, '')
+   if error: raise ValueError('password')
+   result = change_settings(v[3], v[4], v[5])
+   if result != '{"ok":true}': raise ValueError('settings')
+  elif v[1] == 'sound': set_sound(v[2] == '1')
+  else: raise ValueError('unsupported action')
+  return status_json()
+ except Exception as e:
+  print('Cloud action:', e)
+  return None
+
 # ---------------- BALE ADMIN COMMANDS ----------------
 cloud = None   # imported inside main() after Wi-Fi is up (saves memory at boot)
 
@@ -843,6 +883,10 @@ def bale_command(chat_id, user_id, raw):
   cloud.send_text(chat_id,'خطا در فرمان: '+str(e)+'\nبرای راهنما «راهنما» را بفرستید.'); return
  cloud.send_text(chat_id,'فرمان شناخته نشد. برای مشاهده راهنما «راهنما» را بفرستید.')
 
+def cloud_apply_command(*args):
+ if len(args) == 1: execute_cloud_action(args[0])
+ elif len(args) == 2: set_output(int(args[0])-1, bool(args[1]), 'S')
+
 def main():
  global linked, cloud
  load()
@@ -868,7 +912,7 @@ def main():
   try:
    if cloud and cloud.configured():
     cloud.poll(bale_command)
-    cloud.sync_device(states, filtered_temp, sensor_ok, lambda relay, value: set_output(relay-1, bool(value), 'S'))
+    cloud.sync_device(states, filtered_temp, sensor_ok, cloud_apply_command, telemetry=status_json(), events=events_json(), hist24=hist24_json())
    update_timers()
    update_temp()
    update_rule()

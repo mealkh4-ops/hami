@@ -1,0 +1,4 @@
+ALTER TABLE device_state ADD COLUMN telemetry TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE device_state ADD COLUMN events TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE device_state ADD COLUMN hist24 TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE device_commands ADD COLUMN action TEXT;

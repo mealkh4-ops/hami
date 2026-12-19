@@ -1017,7 +1017,8 @@ const button=document.getElementById("menuToggle");
 if(menu && !menu.contains(event.target) && !button.contains(event.target)) closeProjectMenu();
 });
 // ESP8266 access point address
-const ESP8266 = location.hostname === "192.168.4.1" ? "" : "http://192.168.4.1";
+const CLOUD_MODE = location.hostname !== "192.168.4.1";
+const ESP8266 = ""; // Local AP uses relative URLs; hosted mode uses Cloudflare Worker
 let busy = false;
 let currentLanguage = localStorage.getItem("alux-language") || "fa";
 const translations = {
@@ -1347,6 +1348,7 @@ await timerRequest(`/timer/${mode}/${total}/${mask}`);
 }
 function cancelTimer() { timerRequest("/timer/cancel"); }
 let token = "";
+try { token = sessionStorage.getItem("alux-cloud-token") || ""; if (token) document.getElementById("login").hidden = true; } catch(e) {}
 let toastTimer;
 function toast(text) {
 let box = document.getElementById("toast");
@@ -1412,44 +1414,26 @@ await pause(800);
 resetPin();
 }
 async function checkPin(pin) {
-checking = true;
-const row = document.getElementById("otp");
-document.getElementById("pw").blur();
-row.className = "vrow trace";
+checking = true; const row=document.getElementById("otp"); document.getElementById("pw").blur(); row.className="vrow trace";
 try {
-const stop = new AbortController();
-setTimeout(() => stop.abort(), 2500);
-const reply = fetch(ESP8266 + "/login/" + pin, {cache: "no-store", signal: stop.signal}).then(r => r.json());
-const [r] = await Promise.all([reply, pause(850)]);
-if (!r.token) {
-await wrongPin(r.error === "wait" ? say("۳۰ ثانیه صبر کنید", "Wait 30 seconds") : say("رمز اشتباه است", "Wrong PIN"));
-return;
-}
-await playSuccess();
-token = r.token;
-try { localStorage.setItem("alux-pin", pin); } catch (e) {}
-clockSynced = false;
-document.getElementById("login").hidden = true;
-resetPin();
-setConnection(null);
-document.body.classList.add("loading");
-updateStatus();
-} catch (error) {
-let saved = "1389";
-try { saved = localStorage.getItem("alux-pin") || saved; } catch (e) {}
-if (pin !== saved) {
-await wrongPin(say("رمز اشتباه است", "Wrong PIN"));
-return;
-}
-await playSuccess();
-token = "offline";
-document.getElementById("login").hidden = true;
-resetPin();
-setConnection(false);
-}
+ let r;
+ if (CLOUD_MODE) {
+  const stop=new AbortController(); setTimeout(()=>stop.abort(),5000);
+  const reply=fetch("/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin}),cache:"no-store",signal:stop.signal}).then(x=>x.json());
+  [r]=await Promise.all([reply,pause(650)]);
+  if(!r.ok||!r.token){await wrongPin(say("رمز ورود اشتباه است","Wrong access PIN"));return;}
+  token=r.token; try{sessionStorage.setItem("alux-cloud-token",token);}catch(e){}
+ } else {
+  const reply=fetch(ESP8266+"/login/"+pin,{cache:"no-store"}).then(x=>x.json());
+  [r]=await Promise.all([reply,pause(650)]);
+  if(!r.token){await wrongPin(r.error==="wait"?say("۳۰ ثانیه صبر کنید","Wait 30 seconds"):say("رمز اشتباه است","Wrong PIN"));return;}
+  token=r.token; try{localStorage.setItem("alux-pin",pin);}catch(e){}
+ }
+ await playSuccess(); clockSynced=false; document.getElementById("login").hidden=true; resetPin(); setConnection(null); document.body.classList.add("loading"); updateStatus();
+} catch(error) { await wrongPin(say("ارتباط با سرور برقرار نشد","Cannot reach server")); }
 }
 function showLogin() {
-token = "";
+token = ""; try { sessionStorage.removeItem("alux-cloud-token"); } catch(e) {}
 lockSettings();
 document.getElementById("login").hidden = false;
 document.getElementById("loginMsg").textContent = "";
@@ -1564,24 +1548,17 @@ if (!confirm(say("کنترل دمایی اعمال شود؟", "Apply temperature
 await timerRequest(`/temp/set/${Math.round(lo * 10)}/${Math.round(hi * 10)}/${on}/${off}`);
 }
 async function apiRaw(path) {
-if (token === "offline" && path !== "/status") throw new Error("offline");
-const stop = new AbortController();
-setTimeout(() => stop.abort(), 3000);
-const response = await fetch(ESP8266 + path + "?k=" + token, {
-signal: stop.signal,
-method: "GET",
-mode: "cors",
-cache: "no-store"
-});
-if (!response.ok) {
-throw new Error("HTTP " + response.status);
-}
-const data = await response.json();
-if (data.error) {
-if (data.error === "auth") showLogin();
-throw new Error(data.error);
-}
-return data;
+ if (!token) throw new Error("unauthorized");
+ const stop=new AbortController(); setTimeout(()=>stop.abort(),7000);
+ if (!CLOUD_MODE) {
+  const response=await fetch(ESP8266+path+"?k="+token,{signal:stop.signal,method:"GET",mode:"cors",cache:"no-store"});
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  const data=await response.json(); if(data.error){if(data.error==="auth")showLogin();throw new Error(data.error);} return data;
+ }
+ const read=["/status","/events","/hist24"].includes(path);
+ const response=await fetch("/api/board?path="+encodeURIComponent(path),{signal:stop.signal,method:read?"GET":"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json"},cache:"no-store"});
+ if(!response.ok){const e=await response.json().catch(()=>({}));throw new Error(e.error||("HTTP "+response.status));}
+ const data=await response.json(); if(data.error){if(data.error==="unauthorized")showLogin();throw new Error(data.error);} return data;
 }
 let inflight = 0, netTimer = 0;
 async function api(path) {

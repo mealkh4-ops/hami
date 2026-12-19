@@ -38,7 +38,7 @@ KEYBOARDS = {
  'sound': [[{'text':'🔊 روشن کردن صدا'}, {'text':'🔇 خاموش کردن صدا'}], [{'text':'⬅️ منوی اصلی'}]],
 }
 
-def configured(): return bool(BASE_URL and DEVICE_KEY and 'YOUR-' not in BASE_URL and DEVICE_KEY != '123456789')
+def configured(): return bool(BASE_URL and DEVICE_KEY and 'YOUR-' not in BASE_URL and DEVICE_KEY != '123456789' and not DEVICE_KEY.startswith('PUT_') and not DEVICE_KEY.startswith('PASTE_'))
 def _headers(): return {'x-device-key': DEVICE_KEY, 'content-type': 'application/json'}
 def _request(method, path, body=None):
  r = None
@@ -106,7 +106,7 @@ def poll(on_command):
 # D1-backed website control: periodic heartbeat + one pending command.
 _device_sync_at = time.ticks_add(time.ticks_ms(), -3000)
 DEVICE_ID = _cfg('DEVICE_ID', 'alux-1')
-def sync_device(relay_states, temperature, sensor_ok, apply_command):
+def sync_device(relay_states, temperature, sensor_ok, apply_command, telemetry=None, events=None, hist24=None):
  global _device_sync_at
  if not configured(): return
  now = time.ticks_ms()
@@ -114,13 +114,16 @@ def sync_device(relay_states, temperature, sensor_ok, apply_command):
  _device_sync_at = now
  body = {'device_id': DEVICE_ID, 'relays': [1 if bool(x) else 0 for x in relay_states],
          'temperature': temperature if isinstance(temperature, (int, float)) else None,
-         'sensor_ok': bool(sensor_ok)}
+         'sensor_ok': bool(sensor_ok), 'telemetry': telemetry or '{}',
+         'events': events or '[]', 'hist24': hist24 or '{}'}
  try:
   result = _request('POST', '/device/sync', body)
   cmd = result.get('command')
   if isinstance(cmd, dict):
-   relay = int(cmd.get('relay', 0)); value = int(cmd.get('value', -1))
-   if 1 <= relay <= 4 and value in (0, 1):
-    apply_command(relay, value)
+   action = cmd.get('action')
+   if action: apply_command(action)
+   else:
+    relay = int(cmd.get('relay', 0)); value = int(cmd.get('value', -1))
+    if 1 <= relay <= 4 and value in (0, 1): apply_command(relay, value)
  except Exception as e:
   print('Device sync:', e)
