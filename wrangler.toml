@@ -4,5 +4,5 @@ compatibility_date = "2025-01-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "alux"
-database_id = "PUT-YOUR-D1-DATABASE-ID-HERE"
+database_name = "alux-smart-db"
+database_id = "736044dd-7251-4901-ba0a-06b4ec3745ac"
