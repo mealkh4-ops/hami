@@ -1,5 +1,5 @@
 name = "hami"
-main = "index.js"
+main = "worker/index.js"
 compatibility_date = "2026-12-18"
 
 [[d1_databases]]
