@@ -212,8 +212,8 @@ async function baleUpdate(env, ctx, u) {
 export default {
   async fetch(req, env, ctx) {
     try {
-      if (!env.DB || !env.DEVICE_KEY || !env.PANEL_PIN || !env.BALE_TOKEN)
-        return J({ error: "missing DB binding or secrets (DEVICE_KEY, PANEL_PIN, BALE_TOKEN)" }, 500);
+      if (!env.DB || !env.DEVICE_KEY || !env.PANEL_PIN)
+        return J({ error: "missing DB binding or secrets (DEVICE_KEY, PANEL_PIN)" }, 500);
       if (!ready) { await ensureSchema(env.DB); ready = true; }
       const url = new URL(req.url);
       const p = url.pathname;
@@ -246,13 +246,13 @@ export default {
         return J({ ok: true });
       }
 
-      if (p === "/bale/" + (await sha256Hex(env.BALE_TOKEN)).slice(0, 24) && req.method === "POST") {
+      if (env.BALE_TOKEN && p === "/bale/" + (await sha256Hex(env.BALE_TOKEN)).slice(0, 24) && req.method === "POST") {
         const u = await req.json().catch(() => null);
         if (u) ctx.waitUntil(baleUpdate(env, ctx, u).catch((e) => console.log("bale", e)));
         return J({ ok: true });
       }
 
-      if (p === "/setup" && req.method === "GET") {
+      if (env.BALE_TOKEN && p === "/setup" && req.method === "GET") {
         const k = "setup";
         if (await limited(env, k)) return J({ error: "wait" }, 429);
         if (url.searchParams.get("pin") !== String(env.PANEL_PIN)) { await addFail(env, k); return J({ error: "pin" }, 401); }
