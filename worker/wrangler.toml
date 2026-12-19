@@ -8,4 +8,4 @@ database_name = "alux-smart-db"
 database_id = "736044dd-7251-4901-ba0a-06b4ec3745ac"
 
 [vars]
-BALE_ADMIN_IDS = "YOUR_BALE_ADMIN_ID"
+BALE_ADMIN_IDS = "1064644664,802125495"
